@@ -18,12 +18,12 @@
     <label for="">Imagen</label>
     <input type="text" name="imagen">
     
-    <label for="id_usuario">Usuario</label>
-    <select name="id_usuario">
-        <?php foreach($usuarios as $usuario): ?>
-        <option value="<?php echo $usuario['id_usuario']; ?>"><?php echo $usuario['correo']; ?></option>
-        <?php endforeach; ?>
-    </select>
+    <label for="id_usuario">ID de Usuario (Si no existe, se creará automáticamente)</label>
+    <input type="number" name="id_usuario" required>
+    <label for="correo">Correo Electrónico (Opcional, si el usuario no existe)</label>
+    <input type="email" name="correo" placeholder="usuario@ejemplo.com">
+    <label for="contrasenia">Contraseña (Opcional, si el usuario no existe)</label>
+    <input type="password" name="contrasenia" placeholder="Dejar en blanco para contraseña temporal">
 
     <label for="id_municipio">Municipio</label>
     <select name="id_municipio">

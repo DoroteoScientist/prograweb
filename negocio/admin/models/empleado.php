@@ -36,8 +36,28 @@ class Empleado extends Sistema{
         $this->db->beginTransaction();  
         $cantidad=0;
         try {
-            $sql = "select correo from empleado";
-            $stmt->bindParam(":nombre",$data['nombre'], PDO::PARAM_STR); 
+            $id_usuario = $data['id_usuario'];
+            
+            // Verificar si el usuario existe
+            $sql_check = "select id_usuario from usuario where id_usuario = :id_usuario";
+            $stmt_check = $this->db->prepare($sql_check);
+            $stmt_check->bindParam(":id_usuario", $id_usuario, PDO::PARAM_INT);
+            $stmt_check->execute();
+            $usuario_existe = $stmt_check->fetch(PDO::FETCH_ASSOC);
+            
+            // Si el usuario no existe, crearlo
+            if(!$usuario_existe){
+                $sql_usuario = "insert into usuario(correo, contrasenia) values (:correo, :contrasenia)";
+                $stmt_usuario = $this->db->prepare($sql_usuario);
+                $correo = isset($data['correo']) && !empty($data['correo']) ? $data['correo'] : 'usuario_'.$id_usuario.'@sistema.com';
+                $contrasenia = isset($data['contrasenia']) && !empty($data['contrasenia']) ? password_hash($data['contrasenia'], PASSWORD_DEFAULT) : password_hash('temporal123', PASSWORD_DEFAULT);
+                $stmt_usuario->bindParam(":correo", $correo, PDO::PARAM_STR);
+                $stmt_usuario->bindParam(":contrasenia", $contrasenia, PDO::PARAM_STR);
+                $stmt_usuario->execute();
+                $id_usuario = $this->db->lastInsertId();
+            }
+            
+            // Ahora crear el empleado
             $sql = "insert into empleado(nombre,primer_apellido,segundo_apellido,fecha_nacimiento,rfc,curp,imagen,id_municipio
             ,id_usuario,id_negocio) values (:nombre,:primer_apellido,:segundo_apellido,:fecha_nacimiento,:rfc,:curp,:imagen,:id_municipio,:id_usuario,:id_negocio)";
             $stmt = $this->db->prepare($sql);
@@ -49,7 +69,7 @@ class Empleado extends Sistema{
             $stmt->bindParam(":curp",$data['curp'], PDO::PARAM_STR);    
             $stmt->bindParam(":imagen",$data['imagen'], PDO::PARAM_STR);    
             $stmt->bindParam(":id_municipio",$data['id_municipio'], PDO::PARAM_INT); 
-            $stmt->bindParam(":id_usuario",$data['id_usuario'], PDO::PARAM_INT); 
+            $stmt->bindParam(":id_usuario",$id_usuario, PDO::PARAM_INT); 
             $stmt->bindParam(":id_negocio",$data['id_negocio'], PDO::PARAM_INT);
             $resultado = $stmt->execute();
             $cantidad = $stmt->rowCount();

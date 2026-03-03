@@ -26,12 +26,23 @@ class Usuario extends Sistema{
 
     function crear($data){
         $this -> conectar();
-        $sql = "insert into estado(estado) values (:estado)";
+        $sql = "insert into usuario(correo, contrasenia) values (:correo, :contrasenia)";
         $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(":estado",$data['estado'], PDO::PARAM_STR); 
+        $stmt->bindParam(":correo",$data['correo'], PDO::PARAM_STR);
+        $stmt->bindParam(":contrasenia",$data['contrasenia'], PDO::PARAM_STR);
         $resultado = $stmt->execute();
         $cantidad = $stmt->rowCount();
         return $cantidad;
+    }
+    
+    function obtenerPorCorreo($correo){
+        $this -> conectar();
+        $sql = "select * from usuario where correo = :correo";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindParam(":correo",$correo, PDO::PARAM_STR);
+        $stmt->execute();
+        $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $usuario;
     }
     function actualizar($id_estado, $data){
         $this -> conectar();

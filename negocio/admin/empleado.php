@@ -32,11 +32,7 @@ switch($accion){
             $empleados=$app->leer();
             require(__DIR__."/views/empleado/index.php");  
         } else{
-            // al desplegar el formulario necesitamos las listas de usuarios, municipios y negocios
-            require_once(__DIR__.'/models/usuario.php');
-            $usuario_app = new Usuario;
-            $usuarios = $usuario_app->leer();
-
+            // al desplegar el formulario necesitamos las listas de municipios y negocios
             require_once(__DIR__.'/models/negocio.php');
             $negocio_app = new Negocio;
             $negocios = $negocio_app->leer();
