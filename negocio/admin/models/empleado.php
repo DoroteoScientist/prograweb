@@ -1,115 +1,180 @@
-<?php
-//MODELO 
-require_once(__DIR__."/../sistema.class.php");
-class Empleado extends Sistema{
-    //ya esta 
-    function leer(){
-        $this -> conectar();
-        $sql = "select * from empleado m inner
-         join usuario e on m.id_usuario = e.id_usuario
-         inner join municipio n on m.id_municipio = n.id_municipio
-         inner join negocio o on m.id_negocio = o.id_negocio
-         ;";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute();
-        $empleados = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        return $empleados;
-    }
+<?php // admin/models/empleado.php (no eliminar la ruta)
+require_once(__DIR__ . "/../sistema.class.php");
 
-    //parece que ya esta 
-    function leerUno($id_empleado){
-        $this -> conectar();
-        $sql = "select * from empleado where id_empleado = :id_empleado ";
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(":id_empleado",$id_empleado, PDO::PARAM_INT); 
-        $stmt->execute();
-        $empleado = $stmt->fetch(PDO::FETCH_ASSOC);
-        //el fechAll regresa un arreglo bidimensional
-        //fetch solo regresa 1
-        return $empleado;
+class Empleado extends Sistema
+{
 
-    }
-    //manda información a traves de un array
-    // este ya esta bien 
-    function crear($data){
-        $this -> conectar();
-        $this->db->beginTransaction();  
-        $cantidad=0;
-        try {
-            $id_usuario = $data['id_usuario'];
-            
-            // Verificar si el usuario existe
-            $sql_check = "select id_usuario from usuario where id_usuario = :id_usuario";
-            $stmt_check = $this->db->prepare($sql_check);
-            $stmt_check->bindParam(":id_usuario", $id_usuario, PDO::PARAM_INT);
-            $stmt_check->execute();
-            $usuario_existe = $stmt_check->fetch(PDO::FETCH_ASSOC);
-            
-            // Si el usuario no existe, crearlo
-            if(!$usuario_existe){
-                $sql_usuario = "insert into usuario(correo, contrasenia) values (:correo, :contrasenia)";
-                $stmt_usuario = $this->db->prepare($sql_usuario);
-                $correo = isset($data['correo']) && !empty($data['correo']) ? $data['correo'] : 'usuario_'.$id_usuario.'@sistema.com';
-                $contrasenia = isset($data['contrasenia']) && !empty($data['contrasenia']) ? password_hash($data['contrasenia'], PASSWORD_DEFAULT) : password_hash('temporal123', PASSWORD_DEFAULT);
-                $stmt_usuario->bindParam(":correo", $correo, PDO::PARAM_STR);
-                $stmt_usuario->bindParam(":contrasenia", $contrasenia, PDO::PARAM_STR);
-                $stmt_usuario->execute();
-                $id_usuario = $this->db->lastInsertId();
+    public function crearConTransaccion($data)
+    {
+        //$this->conectar();
+
+        // Verificación básica de seguridad para evitar Undefined Array Key
+        $campos_requeridos = ['correo', 'contrasena', 'nombre', 'primer_apellido', 'fecha_nacimiento', 'rfc', 'curp', 'id_municipio', 'id_negocio'];
+        foreach ($campos_requeridos as $campo) {
+            if (!isset($data[$campo]) || empty($data[$campo])) {
+                return false; // Ni siquiera intentamos la transacción si faltan datos
             }
-            
-            // Ahora crear el empleado
-            $sql = "insert into empleado(nombre,primer_apellido,segundo_apellido,fecha_nacimiento,rfc,curp,imagen,id_municipio
-            ,id_usuario,id_negocio) values (:nombre,:primer_apellido,:segundo_apellido,:fecha_nacimiento,:rfc,:curp,:imagen,:id_municipio,:id_usuario,:id_negocio)";
-            $stmt = $this->db->prepare($sql);
-            $stmt->bindParam(":nombre",$data['nombre'], PDO::PARAM_STR); 
-            $stmt->bindParam(":primer_apellido",$data['primer_apellido'], PDO::PARAM_STR); 
-            $stmt->bindParam(":segundo_apellido",$data['segundo_apellido'], PDO::PARAM_STR); 
-            $stmt->bindParam(":fecha_nacimiento",$data['fecha_nacimiento'], PDO::PARAM_STR); 
-            $stmt->bindParam(":rfc",$data['rfc'], PDO::PARAM_STR); 
-            $stmt->bindParam(":curp",$data['curp'], PDO::PARAM_STR);    
-            $stmt->bindParam(":imagen",$data['imagen'], PDO::PARAM_STR);    
-            $stmt->bindParam(":id_municipio",$data['id_municipio'], PDO::PARAM_INT); 
-            $stmt->bindParam(":id_usuario",$id_usuario, PDO::PARAM_INT); 
-            $stmt->bindParam(":id_negocio",$data['id_negocio'], PDO::PARAM_INT);
-            $resultado = $stmt->execute();
-            $cantidad = $stmt->rowCount();
-            $this->db->commit();
         }
-        catch (Exception $e) {
-            $this->db->rollBack();
-            throw $e; 
+
+        try {
+            if ($stmt = $this->getDb()->inTransaction()) {
+                $stmt = $this->getDb()->beginTransaction();
+            }
+
+            // 1. Crear Usuario
+            $sqlUser = "INSERT INTO usuario (correo, contrasena) VALUES (:correo, :contrasena)";
+            //$stmtUser = $this->db->prepare($sqlUser);
+            $stmtUser = $this->getDb()->prepare($sqlUser);
+            // Recomiendo usar password_hash aquí para producción
+            $stmtUser->execute([
+                ':correo'     => $data['correo'],
+                ':contrasena' => $data['contrasena']
+            ]);
+
+            $id_usuario = $this->getDb()->lastInsertId();
+            $imagen = $this->cargarImg('imagen', 'empleado', $data); // parámetros a enviar
+            $img_final = ($imagen) ? $imagen : 'default.png'; // Si no se subió imagen, usar default.png
+            // 2. Crear Empleado
+            $sqlEmp = "INSERT INTO empleado (nombre, primer_apellido, segundo_apellido, fecha_nacimiento, rfc, curp, imagen, id_municipio, id_usuario, id_negocio) 
+                       VALUES (:nom, :pa, :sa, :fn, :rfc, :curp, :img, :id_m, :id_u, :id_n)";
+
+            $stmtEmp = $this->getDb()->prepare($sqlEmp);
+            $stmtEmp->execute([
+                ':nom'  => $data['nombre'],
+                ':pa'   => $data['primer_apellido'],
+                ':sa'   => $data['segundo_apellido'] ?? '', // Evita error si viene vacío
+                ':fn'   => $data['fecha_nacimiento'],
+                ':rfc'  => $data['rfc'],
+                ':curp' => $data['curp'],
+                ':img'  => $img_final, // cambiar a imagen
+                ':id_m' => $data['id_municipio'],
+                ':id_u' => $id_usuario,
+                ':id_n' => $data['id_negocio']
+            ]);
+            // para imagen aplicar el concepto _FILES añadiendo enctype al formulario que se cambio por un tipo file
+
+            $this->getDb()->commit();
+            return true;
+        } catch (PDOException $e) {
+            if ($this->getDb()->inTransaction()) {
+                $this->getDb()->rollBack();
+            }
+            error_log("Error SQL en Empleado: " . $e->getMessage());
+            return false;
         }
-        return $cantidad;
     }
 
-    function actualizar($id_empleado, $data){
-        $this -> conectar();
-        $sql = "update empleado set nombre = :nombre, primer_apellido = :primer_apellido, segundo_apellido = :segundo_apellido, fecha_nacimiento = :fecha_nacimiento, rfc = :rfc, curp = :curp, imagen = :imagen, id_municipio = :id_municipio, id_usuario = :id_usuario, id_negocio = :id_negocio where id_empleado = :id_empleado";
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(":nombre", $data['nombre'], PDO::PARAM_STR);
-        $stmt->bindParam(":primer_apellido", $data['primer_apellido'], PDO::PARAM_STR);
-        $stmt->bindParam(":segundo_apellido", $data['segundo_apellido'], PDO::PARAM_STR);
-        $stmt->bindParam(":fecha_nacimiento", $data['fecha_nacimiento'], PDO::PARAM_STR);
-        $stmt->bindParam(":rfc", $data['rfc'], PDO::PARAM_STR);
-        $stmt->bindParam(":curp", $data['curp'], PDO::PARAM_STR);
-        $stmt->bindParam(":imagen", $data['imagen'], PDO::PARAM_STR);
-        $stmt->bindParam(":id_municipio", $data['id_municipio'], PDO::PARAM_INT);
-        $stmt->bindParam(":id_usuario", $data['id_usuario'], PDO::PARAM_INT);
-        $stmt->bindParam(":id_negocio", $data['id_negocio'], PDO::PARAM_INT);
+    // El método leer debe permanecer con los JOINs para que el index se vea bien
+    public function leer()
+    {
+        //$this->conectar();
+        $sql = "SELECT e.*, m.municipio, u.correo, n.negocio 
+                FROM empleado e
+                INNER JOIN municipio m ON e.id_municipio = m.id_municipio
+                INNER JOIN usuario u ON e.id_usuario = u.id_usuario
+                INNER JOIN negocio n ON e.id_negocio = n.id_negocio";
+        $stmt = $this->getDb()->prepare($sql);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function leerUno($id_empleado)
+    {
+        //$this->conectar();
+        // Recuperamos datos del empleado y su cuenta de usuario vinculada
+        $sql = "SELECT e.*, u.correo 
+                FROM empleado e 
+                INNER JOIN usuario u ON e.id_usuario = u.id_usuario 
+                WHERE e.id_empleado = :id_empleado";
+        $stmt = $this->getDb()->prepare($sql);
         $stmt->bindParam(":id_empleado", $id_empleado, PDO::PARAM_INT);
-        $resultado = $stmt->execute();
-        $cantidad = $stmt->rowCount();
-        return $cantidad;
+        $stmt->execute();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    function borrar($id_negocio){
-        $this -> conectar();
-        $sql = "delete from negocio where id_negocio = :id_negocio";
-        $stmt = $this->db->prepare($sql);
-        $stmt->bindParam(":id_negocio",$id_negocio, PDO::PARAM_INT); 
-        $resultado = $stmt->execute();
-        $cantidad = $stmt->rowCount();
-        return $cantidad;
+    public function actualizar($id_empleado, $data)
+    {
+        //print_r($_FILES);
+        //die();
+        //$this->conectar();
+        try {
+            $this->getDb()->beginTransaction();
+            $currentEmpleado = $this->leerUno($id_empleado);
+            $nombre_archivo =  $this->cargarImg('imagen', 'empleado', $data);
+            $img_final = ($nombre_archivo !== null) ? $nombre_archivo : $currentEmpleado['imagen'];
+
+            // 1. Obtener el id_usuario vinculado a este empleado antes de actualizar
+            $stmtRef = $this->getDb()->prepare("SELECT id_usuario FROM empleado WHERE id_empleado = :id");
+            $stmtRef->execute([':id' => $id_empleado]);
+            $id_usuario = $stmtRef->fetchColumn();
+
+            // 2. Actualizar Usuario (Correo y opcionalmente Contraseña)
+            if (!empty($data['contrasena'])) {
+                // Si se proporcionó contraseña, se actualiza (usando MD5 como pediste para el ejercicio)
+                $sqlUser = "UPDATE usuario SET correo = :correo, contrasena = :pass WHERE id_usuario = :id_u";
+                $stmtUser = $this->getDb()->prepare($sqlUser);
+                $stmtUser->execute([
+                    ':correo' => $data['correo'],
+                    ':pass'   => md5($data['contrasena']),
+                    ':id_u'   => $id_usuario
+                ]);
+            } else {
+                // Si no hay contraseña, solo se actualiza el correo
+                $sqlUser = "UPDATE usuario SET correo = :correo WHERE id_usuario = :id_u";
+                $stmtUser = $this->getDb()->prepare($sqlUser);
+                $stmtUser->execute([
+                    ':correo' => $data['correo'],
+                    ':id_u'   => $id_usuario
+                ]);
+            }
+
+            // 3. Actualizar Empleado (Incluyendo el campo imagen como texto)
+            $sqlEmp = "UPDATE empleado SET 
+                        nombre = :nombre, 
+                        primer_apellido = :primer_apellido, 
+                        segundo_apellido = :segundo_apellido, 
+                        fecha_nacimiento = :fecha_nacimiento, 
+                        rfc = :rfc, 
+                        curp = :curp, 
+                        id_municipio = :id_municipio, 
+                        id_negocio = :id_negocio,
+                        imagen = :img
+                       WHERE id_empleado = :id_e";
+
+            $stmtEmp = $this->getDb()->prepare($sqlEmp);
+            $stmtEmp->execute([
+                ':nombre'           => $data['nombre'],
+                ':primer_apellido'  => $data['primer_apellido'],
+                ':segundo_apellido' => $data['segundo_apellido'],
+                ':fecha_nacimiento' => $data['fecha_nacimiento'],
+                ':rfc'              => $data['rfc'],
+                ':curp'             => $data['curp'],
+                ':id_municipio'     => $data['id_municipio'],
+                ':id_negocio'       => $data['id_negocio'],
+                ':img'           => $img_final, // actualizar con el nuevo nombre de imagen o mantener el actual
+                ':id_e'             => $id_empleado
+            ]);
+
+            $this->getDb()->commit();
+            return true;
+        } catch (PDOException $e) {
+            if ($this->getDb()->inTransaction()) {
+                $this->getDb()->rollBack();
+            }
+            echo "ERROR SQL: " . $e->getMessage();
+            error_log("Error en Actualizar: " . $e->getMessage());
+            return false;
+        }
     }
-};
+
+    public function borrar($id_empleado)
+    {
+        //$this->conectar();
+        $sql = "DELETE FROM empleado WHERE id_empleado = :id_empleado";
+        $stmt = $this->getDb()->prepare($sql);
+        $stmt->bindParam(":id_empleado", $id_empleado, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->rowCount();
+    }
+}
 ?>

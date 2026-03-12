@@ -7,6 +7,8 @@ define ('DBUSER', 'user');
 define ('DBPASSWORD','password');
 define ('DBPORT','3306');
 
+
+//aguja en un pajar
 /*
 define ('DBDRIVER','pgsql');
 define ('DBHOST','postgres');
