@@ -41,13 +41,10 @@ class Sistema{
                         //$partes = explode('.', $_FILES[$nombre]['name']);
                         $partes = pathinfo( $_FILES[$nombre]['name']);
                         $extension = strtolower($partes['extension']);
-                        $nombreR = '../..//uploads/' . $path . '/' . $data['rfc'] . '.' . $extension;
+                        $nombreR = '../../uploads/' . $path . '/' . $data['rfc'] . '.' . $extension;
                         $destino = __DIR__ . $nombreR;
                         $directorio = dirname($destino);
-                        // Crear la carpeta si no existe
-                        if (!is_dir($directorio)) {
-                            mkdir($directorio, 0777, true);
-                        }
+            
                         $nombreArchivo = $_FILES[$nombre]['name'];
                         // a nivel de BD se puede decidir si establecer el nombre de la img como el rfc
                         //print_r($destino);

@@ -27,7 +27,22 @@
       <td><?php echo $empleado["fecha_nacimiento"]; ?></td>
       <td><?php echo $empleado["rfc"]; ?></td>
       <td><?php echo $empleado["curp"]; ?></td>
-      <td><?php echo $empleado["imagen"]; ?></td>
+      <td>
+        <?php
+          // ruta física para verificar existencia (subir tres niveles: empleado -> views -> admin -> negocio)
+          $path_fisico = __DIR__ . '/../../../uploads/empleado/' . $empleado["imagen"];
+
+          // ruta web relativa desde admin/empleado.php hacia carpeta uploads
+          $ruta_web_base = '../uploads/empleado/';
+          $ruta_default_web = '../uploads/default.jpg';
+
+          if ($empleado["imagen"] && file_exists($path_fisico)) {
+            echo '<img src="' . $ruta_web_base . $empleado["imagen"] . '" alt="Imagen de ' . $empleado["nombre"] . '" style="max-width: 100px; max-height: 100px; border-radius:50%;">';
+          } else {
+            echo '<img src="' . $ruta_default_web . '" alt="Imagen por defecto" style="max-width: 100px; max-height: 100px; border-radius:50%;">';
+          }
+        ?>
+      </td>
       <td><?php echo $empleado["municipio"]; ?></td>
       <td><?php echo $empleado["correo"]; ?></td>
       <td><?php echo $empleado["negocio"]; ?></td>

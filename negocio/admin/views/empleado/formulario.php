@@ -1,9 +1,24 @@
 <div class="container mt-4"> <!-- (no eliminar la ruta) -->
     <h2><?php echo ($accion == 'actualizar') ? 'Editar' : 'Registrar'; ?> Empleado</h2>
+    <?php
+      // ruta física para verificar existencia de imagen específica
+      $path_imagen = __DIR__ . '/../../../uploads/empleado/' . ($data['imagen'] ?? '');
+      $ruta_default = '../uploads/default.jpg';
+      
+      if (!empty($data['imagen']) && $data['imagen'] !== 'default.png' && file_exists($path_imagen)) {
+        $src_imagen = '../uploads/empleado/' . $data['imagen'];
+      } else {
+        $src_imagen = $ruta_default;
+      }
+    ?>
+    <img src="<?= $src_imagen ?>" 
+         alt="Imagen del Empleado" 
+         class="img-thumbnail mb-3" 
+         style="width: 150px; height: 150px; object-fit: cover; border-radius: 50%; display: block; margin-left: auto; margin-right: auto;">
     <form action="empleado.php?accion=<?php echo $accion;
                                         echo ($accion == 'actualizar') ? '&id=' . $id : ''; ?>" method="POST" enctype="multipart/form-data">
 
-        <div class="card mb-3">
+           <div class="card mb-3">
             <div class="card-header bg-primary text-white">Datos Personales</div>
             <div class="card-body row">
                 <div class="col-md-4 mb-3">
